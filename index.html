@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flashcards</title>
+<style>
+:root{--bg:#f4f1f8;--surf:#fff;--text:#1D356D;--mute:#52366F;--line:#e0d5e8;--acc:#C23E73;--accT:#fff;--ok:#2f9e44;--bad:#e03131;--back:#efe6f3;--grad:linear-gradient(90deg,#1D356D,#52366F,#86396E,#C23E73);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101a38;--surf:#1D356D;--text:#f3eefa;--mute:#c9b8dd;--line:#3b4f87;--acc:#C23E73;--accT:#fff;--ok:#69db7c;--bad:#ff8787;--back:#52366F;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101a38;--surf:#1D356D;--text:#f3eefa;--mute:#c9b8dd;--line:#3b4f87;--acc:#C23E73;--accT:#fff;--ok:#69db7c;--bad:#ff8787;--back:#52366F;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.4rem;margin:0 0 14px;color:var(--text)}
+body::before{content:"";display:block;height:6px;background:var(--grad)}
+nav{display:flex;gap:6px;background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:20px}
+nav button{flex:1;border:0;background:none;color:var(--mute);padding:10px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+nav button.on{background:var(--grad);color:#fff}
+.panel{display:none}.panel.on{display:block}
+.box{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+input,textarea{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
+textarea{resize:vertical;min-height:70px}
+button.b{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--surf);color:var(--text);padding:9px 16px;border-radius:8px;cursor:pointer}
+button.p{background:var(--grad);color:#fff;border-color:transparent}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.item{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item b{display:block}.item span{color:var(--mute);font-size:.92rem}
+.x{border:0;background:none;color:var(--bad);cursor:pointer;font-size:1.2rem}
+.mute{color:var(--mute);font-size:.9rem}
+.scene{perspective:1000px;height:260px;cursor:pointer;margin-bottom:16px}
+.card{position:relative;width:100%;height:100%;transition:transform .5s;transform-style:preserve-3d}
+.card.flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:var(--surf);border:1px solid var(--line);border-radius:18px;font-size:1.6rem;font-weight:600;overflow:auto}
+.face.bk{transform:rotateY(180deg);background:var(--back);font-size:1.2rem;font-weight:500}
+.nav2{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.q{font-size:1.2rem;font-weight:600;margin:6px 0 16px}
+.opt{display:block;width:100%;text-align:left;margin-bottom:8px;padding:12px 14px}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--surf))}
+.opt.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--surf))}
+.fb{margin:10px 0;font-weight:600}.fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin-bottom:4px}
+</style>
+</head>
+<body>
+<main>
+<h1>📚 Flashcards</h1>
+<nav>
+  <button data-t="cards" class="on">Cards</button>
+  <button data-t="learn">Learning</button>
+  <button data-t="practice">Practicing</button>
+</nav>
+
+<section id="cards" class="panel on">
+  <div class="box">
+    <input id="w" placeholder="Word (front of card)" autocomplete="off">
+    <textarea id="d" placeholder="Definition (back of card)"></textarea>
+    <div class="row"><button class="b p" id="add">Add card</button><span class="mute">Ctrl/Cmd + Enter to add</span></div>
+  </div>
+  <div class="box"><div class="mute" id="count"></div><div id="list"></div></div>
+</section>
+
+<section id="learn" class="panel">
+  <div id="learnEmpty" class="box mute">Add some cards first.</div>
+  <div id="learnBox" style="display:none">
+    <div class="scene" id="scene"><div class="card" id="card"><div class="face" id="front"></div><div class="face bk" id="back"></div></div></div>
+    <div class="nav2">
+      <button class="b" id="prev">← Previous</button>
+      <span class="mute" id="pos"></span>
+      <button class="b" id="next">Next →</button>
+    </div>
+    <div class="row" style="margin-top:14px;justify-content:center"><button class="b" id="shuf">🔀 Shuffle order</button></div>
+    <p class="mute" style="text-align:center">Space = flip · ← / A = previous · → / D = next</p>
+  </div>
+</section>
+
+<section id="practice" class="panel">
+  <div id="pEmpty" class="box mute"></div>
+  <div id="pBox" class="box" style="display:none">
+    <div class="tag" id="ptype"></div>
+    <div class="q" id="pq"></div>
+    <div id="pans"></div>
+    <div class="fb" id="pfb"></div>
+    <button class="b p" id="pnext" style="display:none">Next question</button>
+  </div>
+  <p class="mute" id="pstat"></p>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let cards=[];
+try{cards=JSON.parse(localStorage.getItem('fc.cards')||'[]')}catch(e){cards=[]}
+const save=()=>{try{localStorage.setItem('fc.cards',JSON.stringify(cards))}catch(e){}};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tab='cards',order=[],idx=0,cur=null;
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
+function setTab(t){
+  tab=t;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id===t));
+  if(t==='learn')syncLearn();
+  if(t==='practice')nextQ();
+}
+
+/* ---- Cards ---- */
+function renderList(){
+  $('count').textContent=cards.length+(cards.length===1?' card':' cards');
+  $('list').innerHTML=cards.length?cards.map(c=>`<div class="item"><div><b>${esc(c.word)}</b><span>${esc(c.def)}</span></div><button class="x" title="Delete" data-id="${c.id}">✕</button></div>`).join(''):'<span class="mute">No cards yet.</span>';
+  $('list').querySelectorAll('.x').forEach(b=>b.onclick=()=>{cards=cards.filter(c=>c.id!==b.dataset.id);save();renderList()});
+}
+function addCard(){
+  const w=$('w').value.trim(),d=$('d').value.trim();
+  if(!w||!d){(w?$('d'):$('w')).focus();return}
+  cards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,def:d,retryAt:0});
+  save();$('w').value='';$('d').value='';$('w').focus();renderList();
+}
+$('add').onclick=addCard;
+$('w').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('d').focus()}});
+$('d').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();addCard()}});
+
+/* ---- Learning ---- */
+function syncLearn(){
+  const ids=cards.map(c=>c.id);
+  order=order.filter(i=>ids.includes(i)).concat(ids.filter(i=>!order.includes(i)));
+  if(idx>=order.length)idx=0;
+  $('learnEmpty').style.display=order.length?'none':'block';
+  $('learnBox').style.display=order.length?'block':'none';
+  if(order.length)showCard(true);
+}
+function showCard(instant){
+  const c=cards.find(x=>x.id===order[idx]);if(!c)return;
+  const el=$('card');
+  if(instant){el.style.transition='none';el.classList.remove('flip');void el.offsetWidth;el.style.transition=''}
+  else el.classList.remove('flip');
+  $('front').textContent=c.word;$('back').textContent=c.def;
+  $('pos').textContent=(idx+1)+' / '+order.length;
+}
+const flip=()=>$('card').classList.toggle('flip');
+const go=n=>{if(!order.length)return;idx=(idx+n+order.length)%order.length;showCard(true)};
+$('scene').onclick=flip;$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+$('shuf').onclick=()=>{order=shuffle(order);idx=0;showCard(true)};
+
+/* ---- Practicing ---- */
+const RETRY=5*60*1000;
+function nextQ(){
+  const now=Date.now();
+  const ready=cards.filter(c=>!c.retryAt||c.retryAt<=now);
+  const waiting=cards.filter(c=>c.retryAt&&c.retryAt>now);
+  $('pstat').textContent=waiting.length?waiting.length+' missed card(s) will come back after 5 minutes.':'';
+  if(!ready.length){
+    cur=null;$('pBox').style.display='none';$('pEmpty').style.display='block';
+    if(!cards.length)$('pEmpty').textContent='Add some cards first.';
+    else{const m=Math.min(...waiting.map(c=>c.retryAt))-now,s=Math.ceil(m/1000);
+      $('pEmpty').textContent='Nothing to practice right now. Next missed card returns in '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+'.'}
+    return;
+  }
+  $('pEmpty').style.display='none';$('pBox').style.display='block';
+  const c=ready[Math.floor(Math.random()*ready.length)];
+  const mc=cards.length>=4&&Math.random()<.5;
+  cur={c,mc,done:false};
+  $('ptype').textContent=mc?'Choose the right word':'Write the word';
+  $('pq').textContent=c.def;$('pfb').textContent='';$('pfb').className='fb';$('pnext').style.display='none';
+  if(mc){
+    const opts=shuffle([c,...shuffle(cards.filter(x=>x.id!==c.id)).slice(0,3)]);
+    $('pans').innerHTML=opts.map((o,i)=>`<button class="b opt" data-id="${o.id}">${i+1}. ${esc(o.word)}</button>`).join('');
+    $('pans').querySelectorAll('.opt').forEach(b=>b.onclick=()=>answer(b.dataset.id===c.id,b));
+  }else{
+    $('pans').innerHTML='<input id="ans" placeholder="Type the word…" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="b p" id="chk">Check</button>';
+    $('chk').onclick=()=>answer($('ans').value.trim().toLowerCase()===c.word.trim().toLowerCase());
+    $('ans').addEventListener('keydown',e=>{if(e.key==='Enter'&&!cur.done){e.preventDefault();$('chk').click()}});
+    $('ans').focus();
+  }
+}
+function answer(ok,btn){
+  if(!cur||cur.done)return;cur.done=true;
+  const c=cur.c;
+  c.retryAt=ok?0:Date.now()+RETRY;save();
+  if(cur.mc){
+    $('pans').querySelectorAll('.opt').forEach(b=>{if(b.dataset.id===c.id)b.classList.add('ok');b.disabled=true});
+    if(!ok&&btn)btn.classList.add('no');
+  }else{const a=$('ans');a.disabled=true;$('chk').disabled=true}
+  $('pfb').className='fb '+(ok?'ok':'no');
+  $('pfb').textContent=ok?'Correct!':'Wrong. The answer is “'+c.word+'”. This card will return in 5 minutes.';
+  $('pnext').style.display='inline-block';$('pnext').focus();
+}
+$('pnext').onclick=nextQ;
+setInterval(()=>{if(tab==='practice'&&!cur)nextQ()},1000);
+
+/* ---- Keyboard ---- */
+document.addEventListener('keydown',e=>{
+  const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA')return;
+  if(tab==='learn'&&order.length){
+    if(e.code==='Space'){e.preventDefault();flip()}
+    else if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')go(1);
+    else if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')go(-1);
+  }else if(tab==='practice'&&cur&&cur.mc&&!cur.done&&/^[1-4]$/.test(e.key)){
+    const b=$('pans').querySelectorAll('.opt')[+e.key-1];if(b)b.click();
+  }
+});
+renderList();
+</script>
+</body>
+</html>
