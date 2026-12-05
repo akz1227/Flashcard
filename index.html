@@ -44,6 +44,7 @@ button.p{background:var(--acc);color:var(--accT);border-color:var(--acc)}
 .item{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
 .item:first-child{border-top:0}
 .item b{display:block}.item span{color:var(--mute);font-size:.92rem}
+.x.ed{color:var(--mute)}
 .x{border:0;background:none;color:var(--bad);cursor:pointer;font-size:1.2rem}
 .mute{color:var(--mute);font-size:.9rem}
 .scene{perspective:1000px;height:260px;cursor:pointer;margin-bottom:16px}
@@ -55,9 +56,11 @@ button.p{background:var(--acc);color:var(--accT);border-color:var(--acc)}
 .to{text-align:center;font-weight:700;color:var(--mute);margin:-2px 0 8px}
 .arrow{text-align:center;font-size:1.4rem;font-weight:700;color:var(--acc);margin:-4px 0 8px}
 .pair{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-.pair input{margin:0;flex:1;min-width:0}
+.pair input,.pair textarea{margin:0;flex:1;min-width:0}
+.w,.w2{min-height:0;resize:none;overflow:hidden;line-height:1.4}
 .pair .to,.pair .arrow{margin:0;flex:none}
-.face,.item span,.q{white-space:pre-wrap;overflow-wrap:anywhere}
+.face,.item span,.item b,.q,.opt{white-space:pre-wrap;overflow-wrap:anywhere}
+.face{align-items:safe center;justify-content:safe center}
 .q{font-size:1.2rem;font-weight:600;margin:6px 0 16px}
 .opt{display:block;width:100%;text-align:left;margin-bottom:8px;padding:12px 14px}
 .opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--surf))}
@@ -81,9 +84,9 @@ button.p{background:var(--acc);color:var(--accT);border-color:var(--acc)}
   <nav><button data-t="cards" class="on">Cards</button><button data-t="learn">Learning</button><button data-t="practice">Practicing</button></nav>
   <section class="panel on" data-p="cards">
     <div class="box">
-      <div class="pair"><input class="w" autocomplete="off"><div class="to" style="display:none">to</div><input class="w2" autocomplete="off" style="display:none"></div>
+      <div class="pair"><textarea class="w" rows="1"></textarea><div class="to" style="display:none">to</div><textarea class="w2" rows="1" style="display:none"></textarea></div>
       <textarea class="d"></textarea>
-      <div class="row"><button class="b p add">Add card</button><span class="mute">Ctrl/Cmd + Enter to add</span></div>
+      <div class="row"><button class="b p add">Add card</button><button class="b cancel" style="display:none">Cancel</button><span class="mute">Ctrl/Cmd + Enter to add</span></div>
     </div>
     <div class="box"><div class="mute count"></div><div class="list"></div></div>
   </section>
@@ -92,7 +95,7 @@ button.p{background:var(--acc);color:var(--accT);border-color:var(--acc)}
     <div class="lBox" style="display:none">
       <div class="scene"><div class="card"><div class="face front"></div><div class="face bk back"></div></div></div>
       <div class="nav2"><button class="b prev">← Previous</button><span class="mute pos"></span><button class="b next">Next →</button></div>
-      <div class="row" style="margin-top:14px;justify-content:center"><button class="b shuf">🔀 Shuffle order</button></div>
+      <div class="row" style="margin-top:14px;justify-content:center"><button class="b shuf">🔀 Shuffle order</button><button class="b edit">✎ Edit card</button></div>
       <p class="mute" style="text-align:center">Space = flip · ← / A = previous · → / D = next</p>
     </div>
   </section>
@@ -120,7 +123,7 @@ function makeDeck(key,store,title,L){
   const txt=c=>c.word&&c.word2?c.word+' → '+c.word2:(c.word||c.word2);q('.d').placeholder=L.back;
   let cards=[];try{cards=JSON.parse(localStorage.getItem(store)||'[]')}catch(e){cards=[]}
   const save=()=>{try{localStorage.setItem(store,JSON.stringify(cards))}catch(e){}};
-  let tab='cards',order=[],idx=0,cur=null;
+  let tab='cards',order=[],idx=0,cur=null,editId=null;
   const visible=()=>root.offsetParent!==null;
 
   function setTab(t){
@@ -135,18 +138,36 @@ function makeDeck(key,store,title,L){
   /* Cards */
   function renderList(){
     q('.count').textContent=cards.length+(cards.length===1?' card':' cards');
-    q('.list').innerHTML=cards.length?cards.map(c=>`<div class="item"><div><b>${esc(txt(c))}</b><span>${esc(c.def)}</span></div><button class="x" title="Delete" data-id="${c.id}">✕</button></div>`).join(''):'<span class="mute">No cards yet.</span>';
-    qa('.x').forEach(b=>b.onclick=()=>{cards=cards.filter(c=>c.id!==b.dataset.id);save();renderList()});
+    q('.list').innerHTML=cards.length?cards.map(c=>`<div class="item"><div><b>${esc(txt(c))}</b><span>${esc(c.def)}</span></div><div style="display:flex;gap:2px"><button class="x ed" title="Edit" data-id="${c.id}">✎</button><button class="x del" title="Delete" data-id="${c.id}">✕</button></div></div>`).join(''):'<span class="mute">No cards yet.</span>';
+    qa('.del').forEach(b=>b.onclick=()=>{if(editId===b.dataset.id)endEdit();cards=cards.filter(c=>c.id!==b.dataset.id);save();renderList()});
+    qa('.ed').forEach(b=>b.onclick=()=>startEdit(b.dataset.id));
   }
   function addCard(){
     const w=q('.w').value.trim(),w2=L.pair?q('.w2').value.trim():'',d=q('.d').value.trim();
     if((!w&&!w2)||!d){(!w&&!w2?q('.w'):q('.d')).focus();return}
+    if(editId){const c=cards.find(x=>x.id===editId);if(c){c.word=w;c.word2=w2;c.def=d}save();endEdit();renderList();return}
     cards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,word2:w2,def:d,retryAt:0});
-    save();q('.w').value='';q('.w2').value='';q('.d').value='';q('.w').focus();renderList();
+    save();q('.w').value='';q('.w2').value='';q('.d').value='';growAll();q('.w').focus();renderList();
   }
+  function startEdit(id){
+    const c=cards.find(x=>x.id===id);if(!c)return;
+    editId=id;q('.w').value=c.word||'';q('.w2').value=c.word2||'';q('.d').value=c.def;growAll();
+    q('.add').textContent='Save changes';q('.cancel').style.display='';
+    setTab('cards');q('.w').focus();root.scrollIntoView({block:'start'});
+  }
+  function endEdit(){
+    editId=null;q('.w').value='';q('.w2').value='';q('.d').value='';growAll();
+    q('.add').textContent='Add card';q('.cancel').style.display='none';
+  }
+  q('.cancel').onclick=endEdit;
+  q('.edit').onclick=()=>{if(order.length)startEdit(order[idx])};
+  const grow=el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'};
+  const growAll=()=>{grow(q('.w'));grow(q('.w2'))};
+  q('.w').addEventListener('input',()=>grow(q('.w')));
+  q('.w2').addEventListener('input',()=>grow(q('.w2')));
   q('.add').onclick=addCard;
-  q('.w').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();q(L.pair?'.w2':'.d').focus()}});
-  q('.w2').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();q('.d').focus()}});
+  q('.w').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();q(L.pair?'.w2':'.d').focus()}});
+  q('.w2').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();q('.d').focus()}});
   q('.d').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();addCard()}});
 
   /* Learning */
@@ -199,7 +220,8 @@ function makeDeck(key,store,title,L){
       const at='autocomplete="off" autocapitalize="off" spellcheck="false"';
       pans.innerHTML=(two?'<div class="pair"><input class="ans" placeholder="Before" '+at+'><div class="arrow">→</div><input class="ans2" placeholder="After" '+at+'></div>':'<input class="ans" placeholder="Type the '+L.noun+'…" '+at+'>')+'<button class="b p chk">Check</button>';
       const a=pans.querySelector('.ans'),a2=pans.querySelector('.ans2'),chk=pans.querySelector('.chk');
-      const eq=(x,y)=>x.trim().toLowerCase()===(y||'').trim().toLowerCase();
+      const nz=t=>(t||'').replace(/\s+/g,' ').trim().toLowerCase();
+      const eq=(x,y)=>nz(x)===nz(y);
       chk.onclick=()=>answer(two?eq(a.value,c.word)&&eq(a2.value,c.word2):eq(a.value,sv));
       pans.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'&&!cur.done){e.preventDefault();chk.click()}}));
       if(visible())a.focus();
