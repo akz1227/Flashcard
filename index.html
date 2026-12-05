@@ -52,6 +52,11 @@ button.p{background:var(--acc);color:var(--accT);border-color:var(--acc)}
 .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:var(--surf);border:1px solid var(--line);border-radius:18px;font-size:1.6rem;font-weight:600;overflow:auto}
 .face.bk{transform:rotateY(180deg);background:var(--back);font-size:1.2rem;font-weight:500}
 .nav2{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.to{text-align:center;font-weight:700;color:var(--mute);margin:-2px 0 8px}
+.arrow{text-align:center;font-size:1.4rem;font-weight:700;color:var(--acc);margin:-4px 0 8px}
+.pair{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.pair input{margin:0;flex:1;min-width:0}
+.pair .to,.pair .arrow{margin:0;flex:none}
 .q{font-size:1.2rem;font-weight:600;margin:6px 0 16px}
 .opt{display:block;width:100%;text-align:left;margin-bottom:8px;padding:12px 14px}
 .opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--surf))}
@@ -75,7 +80,7 @@ button.p{background:var(--acc);color:var(--accT);border-color:var(--acc)}
   <nav><button data-t="cards" class="on">Cards</button><button data-t="learn">Learning</button><button data-t="practice">Practicing</button></nav>
   <section class="panel on" data-p="cards">
     <div class="box">
-      <input class="w" autocomplete="off">
+      <div class="pair"><input class="w" autocomplete="off"><div class="to" style="display:none">to</div><input class="w2" autocomplete="off" style="display:none"></div>
       <textarea class="d"></textarea>
       <div class="row"><button class="b p add">Add card</button><span class="mute">Ctrl/Cmd + Enter to add</span></div>
     </div>
@@ -109,7 +114,9 @@ function makeDeck(key,store,title,L){
   const root=document.createElement('div');root.className='pane';
   root.appendChild(document.getElementById('tpl').content.cloneNode(true));
   const q=s=>root.querySelector(s),qa=s=>root.querySelectorAll(s);
-  q('.ptitle').textContent=title;q('.w').placeholder=L.front;q('.d').placeholder=L.back;
+  q('.ptitle').textContent=title;q('.w').placeholder=L.front;
+  if(L.pair){q('.w2').placeholder=L.front2;q('.w2').style.display='block';q('.to').style.display='block'}
+  const txt=c=>c.word&&c.word2?c.word+' → '+c.word2:(c.word||c.word2);q('.d').placeholder=L.back;
   let cards=[];try{cards=JSON.parse(localStorage.getItem(store)||'[]')}catch(e){cards=[]}
   const save=()=>{try{localStorage.setItem(store,JSON.stringify(cards))}catch(e){}};
   let tab='cards',order=[],idx=0,cur=null;
@@ -127,17 +134,18 @@ function makeDeck(key,store,title,L){
   /* Cards */
   function renderList(){
     q('.count').textContent=cards.length+(cards.length===1?' card':' cards');
-    q('.list').innerHTML=cards.length?cards.map(c=>`<div class="item"><div><b>${esc(c.word)}</b><span>${esc(c.def)}</span></div><button class="x" title="Delete" data-id="${c.id}">✕</button></div>`).join(''):'<span class="mute">No cards yet.</span>';
+    q('.list').innerHTML=cards.length?cards.map(c=>`<div class="item"><div><b>${esc(txt(c))}</b><span>${esc(c.def)}</span></div><button class="x" title="Delete" data-id="${c.id}">✕</button></div>`).join(''):'<span class="mute">No cards yet.</span>';
     qa('.x').forEach(b=>b.onclick=()=>{cards=cards.filter(c=>c.id!==b.dataset.id);save();renderList()});
   }
   function addCard(){
-    const w=q('.w').value.trim(),d=q('.d').value.trim();
-    if(!w||!d){(w?q('.d'):q('.w')).focus();return}
-    cards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,def:d,retryAt:0});
-    save();q('.w').value='';q('.d').value='';q('.w').focus();renderList();
+    const w=q('.w').value.trim(),w2=L.pair?q('.w2').value.trim():'',d=q('.d').value.trim();
+    if((!w&&!w2)||!d){(!w&&!w2?q('.w'):q('.d')).focus();return}
+    cards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,word2:w2,def:d,retryAt:0});
+    save();q('.w').value='';q('.w2').value='';q('.d').value='';q('.w').focus();renderList();
   }
   q('.add').onclick=addCard;
-  q('.w').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();q('.d').focus()}});
+  q('.w').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();q(L.pair?'.w2':'.d').focus()}});
+  q('.w2').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();q('.d').focus()}});
   q('.d').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();addCard()}});
 
   /* Learning */
@@ -153,7 +161,7 @@ function makeDeck(key,store,title,L){
     const c=cards.find(x=>x.id===order[idx]);if(!c)return;
     const el=q('.card');
     el.style.transition='none';el.classList.remove('flip');void el.offsetWidth;el.style.transition='';
-    q('.front').textContent=c.word;q('.back').textContent=c.def;
+    q('.front').textContent=txt(c);q('.back').textContent=c.def;
     q('.pos').textContent=(idx+1)+' / '+order.length;
   }
   const flip=()=>q('.card').classList.toggle('flip');
@@ -183,13 +191,16 @@ function makeDeck(key,store,title,L){
     const pans=q('.pans');
     if(mc){
       const opts=shuffle([c,...shuffle(cards.filter(x=>x.id!==c.id)).slice(0,3)]);
-      pans.innerHTML=opts.map((o,i)=>`<button class="b opt" data-id="${o.id}">${i+1}. ${esc(o.word)}</button>`).join('');
+      pans.innerHTML=opts.map((o,i)=>`<button class="b opt" data-id="${o.id}">${i+1}. ${esc(txt(o))}</button>`).join('');
       pans.querySelectorAll('.opt').forEach(b=>b.onclick=()=>answer(b.dataset.id===c.id,b));
     }else{
-      pans.innerHTML='<input class="ans" placeholder="Type the '+L.noun+'…" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="b p chk">Check</button>';
-      const a=pans.querySelector('.ans'),chk=pans.querySelector('.chk');
-      chk.onclick=()=>answer(a.value.trim().toLowerCase()===c.word.trim().toLowerCase());
-      a.addEventListener('keydown',e=>{if(e.key==='Enter'&&!cur.done){e.preventDefault();chk.click()}});
+      const two=!!(c.word&&c.word2),sv=c.word||c.word2;
+      const at='autocomplete="off" autocapitalize="off" spellcheck="false"';
+      pans.innerHTML=(two?'<div class="pair"><input class="ans" placeholder="Before" '+at+'><div class="arrow">→</div><input class="ans2" placeholder="After" '+at+'></div>':'<input class="ans" placeholder="Type the '+L.noun+'…" '+at+'>')+'<button class="b p chk">Check</button>';
+      const a=pans.querySelector('.ans'),a2=pans.querySelector('.ans2'),chk=pans.querySelector('.chk');
+      const eq=(x,y)=>x.trim().toLowerCase()===(y||'').trim().toLowerCase();
+      chk.onclick=()=>answer(two?eq(a.value,c.word)&&eq(a2.value,c.word2):eq(a.value,sv));
+      pans.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'&&!cur.done){e.preventDefault();chk.click()}}));
       if(visible())a.focus();
     }
   }
@@ -200,9 +211,9 @@ function makeDeck(key,store,title,L){
     if(cur.mc){
       pans.querySelectorAll('.opt').forEach(b=>{if(b.dataset.id===c.id)b.classList.add('ok');b.disabled=true});
       if(!ok&&btn)btn.classList.add('no');
-    }else{pans.querySelector('.ans').disabled=true;pans.querySelector('.chk').disabled=true}
+    }else{pans.querySelectorAll('input').forEach(i=>i.disabled=true);pans.querySelector('.chk').disabled=true}
     q('.pfb').className='fb pfb '+(ok?'ok':'no');
-    q('.pfb').textContent=ok?'Correct!':'Wrong. The answer is “'+c.word+'”. This card will return in 5 minutes.';
+    q('.pfb').textContent=ok?'Correct!':'Wrong. The answer is “'+txt(c)+'”. This card will return in 5 minutes.';
     q('.pnext').style.display='inline-block';q('.pnext').focus();
   }
   q('.pnext').onclick=nextQ;
@@ -226,7 +237,7 @@ function makeDeck(key,store,title,L){
 
 const decks=[
   makeDeck('vocab','fc.cards','📖 Vocabulary',{front:'Word (front of card)',back:'Definition (back of card)',noun:'word'}),
-  makeDeck('grammar','fc.grammar','✏️ Grammar',{front:'Grammar point (front of card)',back:'Explanation or example (back of card)',noun:'grammar point'})
+  makeDeck('grammar','fc.grammar','✏️ Grammar',{front:'Before (e.g. go)',front2:'After (e.g. went)',back:'Explanation or example (back of card)',noun:'grammar point',pair:true})
 ];
 const panes=document.getElementById('panes');
 decks.forEach(d=>{
