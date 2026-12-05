@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Flashcards</title>
 <style>
-:root{--bg:#f4f1f8;--surf:#fff;--text:#1D356D;--mute:#52366F;--line:#e0d5e8;--acc:#C23E73;--accT:#fff;--ok:#2f9e44;--bad:#e03131;--back:#efe6f3;--grad:linear-gradient(90deg,#1D356D,#52366F,#86396E,#C23E73);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101a38;--surf:#1D356D;--text:#f3eefa;--mute:#c9b8dd;--line:#3b4f87;--acc:#C23E73;--accT:#fff;--ok:#69db7c;--bad:#ff8787;--back:#52366F;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#101a38;--surf:#1D356D;--text:#f3eefa;--mute:#c9b8dd;--line:#3b4f87;--acc:#C23E73;--accT:#fff;--ok:#69db7c;--bad:#ff8787;--back:#52366F;color-scheme:dark}
+:root{--bg:#eef3f5;--surf:#fff;--text:#0B132B;--mute:#3A506B;--line:#d3dee3;--acc:#5BC0BE;--accT:#0B132B;--ok:#2f9e44;--bad:#d9363e;--back:#e2f3f3;--grad:linear-gradient(90deg,#0B132B,#1C2541,#3A506B,#5BC0BE);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0B132B;--surf:#1C2541;--text:#eaf2f4;--mute:#9fb3c8;--line:#3A506B;--acc:#5BC0BE;--accT:#0B132B;--ok:#69db7c;--bad:#ff8787;--back:#3A506B;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0B132B;--surf:#1C2541;--text:#eaf2f4;--mute:#9fb3c8;--line:#3A506B;--acc:#5BC0BE;--accT:#0B132B;--ok:#69db7c;--bad:#ff8787;--back:#3A506B;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:720px;margin:0 auto;padding:20px 16px 60px}
@@ -15,13 +15,13 @@ h1{font-size:1.4rem;margin:0 0 14px;color:var(--text)}
 body::before{content:"";display:block;height:6px;background:var(--grad)}
 nav{display:flex;gap:6px;background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:20px}
 nav button{flex:1;border:0;background:none;color:var(--mute);padding:10px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
-nav button.on{background:var(--grad);color:#fff}
+nav button.on{background:var(--acc);color:var(--accT)}
 .panel{display:none}.panel.on{display:block}
 .box{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
 input,textarea{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
 textarea{resize:vertical;min-height:70px}
 button.b{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--surf);color:var(--text);padding:9px 16px;border-radius:8px;cursor:pointer}
-button.p{background:var(--grad);color:#fff;border-color:transparent}
+button.p{background:var(--acc);color:var(--accT);border-color:var(--acc)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .item{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
 .item:first-child{border-top:0}
@@ -39,6 +39,7 @@ button.p{background:var(--grad);color:#fff;border-color:transparent}
 .opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--surf))}
 .opt.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--surf))}
 .fb{margin:10px 0;font-weight:600}.fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
+.gr{display:block;margin-top:10px;font-size:.95rem;font-weight:600;color:var(--acc)}
 .tag{display:inline-block;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin-bottom:4px}
 </style>
 </head>
@@ -55,7 +56,8 @@ button.p{background:var(--grad);color:#fff;border-color:transparent}
   <div class="box">
     <input id="w" placeholder="Word (front of card)" autocomplete="off">
     <textarea id="d" placeholder="Definition (back of card)"></textarea>
-    <div class="row"><button class="b p" id="add">Add card</button><span class="mute">Ctrl/Cmd + Enter to add</span></div>
+    <input id="g" placeholder="Grammar (optional, e.g. noun, irregular verb, + -ing)" autocomplete="off">
+    <div class="row"><button class="b p" id="add">Add card</button><span class="mute">Enter in the grammar field adds the card</span></div>
   </div>
   <div class="box"><div class="mute" id="count"></div><div id="list"></div></div>
 </section>
@@ -108,18 +110,19 @@ function setTab(t){
 /* ---- Cards ---- */
 function renderList(){
   $('count').textContent=cards.length+(cards.length===1?' card':' cards');
-  $('list').innerHTML=cards.length?cards.map(c=>`<div class="item"><div><b>${esc(c.word)}</b><span>${esc(c.def)}</span></div><button class="x" title="Delete" data-id="${c.id}">✕</button></div>`).join(''):'<span class="mute">No cards yet.</span>';
+  $('list').innerHTML=cards.length?cards.map(c=>`<div class="item"><div><b>${esc(c.word)}</b><span>${esc(c.def)}</span>${c.grammar?`<span class="gr">${esc(c.grammar)}</span>`:''}</div><button class="x" title="Delete" data-id="${c.id}">✕</button></div>`).join(''):'<span class="mute">No cards yet.</span>';
   $('list').querySelectorAll('.x').forEach(b=>b.onclick=()=>{cards=cards.filter(c=>c.id!==b.dataset.id);save();renderList()});
 }
 function addCard(){
-  const w=$('w').value.trim(),d=$('d').value.trim();
+  const w=$('w').value.trim(),d=$('d').value.trim(),g=$('g').value.trim();
   if(!w||!d){(w?$('d'):$('w')).focus();return}
-  cards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,def:d,retryAt:0});
-  save();$('w').value='';$('d').value='';$('w').focus();renderList();
+  cards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),word:w,def:d,grammar:g,retryAt:0});
+  save();$('w').value='';$('d').value='';$('g').value='';$('w').focus();renderList();
 }
 $('add').onclick=addCard;
 $('w').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('d').focus()}});
 $('d').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();addCard()}});
+$('g').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addCard()}});
 
 /* ---- Learning ---- */
 function syncLearn(){
@@ -135,7 +138,7 @@ function showCard(instant){
   const el=$('card');
   if(instant){el.style.transition='none';el.classList.remove('flip');void el.offsetWidth;el.style.transition=''}
   else el.classList.remove('flip');
-  $('front').textContent=c.word;$('back').textContent=c.def;
+  $('front').textContent=c.word;$('back').innerHTML='<div>'+esc(c.def)+(c.grammar?'<span class="gr">'+esc(c.grammar)+'</span>':'')+'</div>';
   $('pos').textContent=(idx+1)+' / '+order.length;
 }
 const flip=()=>$('card').classList.toggle('flip');
@@ -162,7 +165,7 @@ function nextQ(){
   const mc=cards.length>=4&&Math.random()<.5;
   cur={c,mc,done:false};
   $('ptype').textContent=mc?'Choose the right word':'Write the word';
-  $('pq').textContent=c.def;$('pfb').textContent='';$('pfb').className='fb';$('pnext').style.display='none';
+  $('pq').innerHTML=esc(c.def)+(c.grammar?'<div class="mute" style="font-weight:400;margin-top:4px">Grammar: '+esc(c.grammar)+'</div>':'');$('pfb').textContent='';$('pfb').className='fb';$('pnext').style.display='none';
   if(mc){
     const opts=shuffle([c,...shuffle(cards.filter(x=>x.id!==c.id)).slice(0,3)]);
     $('pans').innerHTML=opts.map((o,i)=>`<button class="b opt" data-id="${o.id}">${i+1}. ${esc(o.word)}</button>`).join('');
