@@ -38,6 +38,7 @@ nav button.on{background:var(--acc);color:var(--accT)}
 .box{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
 input,textarea{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
 textarea{resize:vertical;min-height:70px}
+.search{margin-bottom:0}
 button.b{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--surf);color:var(--text);padding:9px 16px;border-radius:8px;cursor:pointer}
 button.p{background:var(--acc);color:var(--accT);border-color:var(--acc)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -88,6 +89,7 @@ button.p{background:var(--acc);color:var(--accT);border-color:var(--acc)}
       <textarea class="d"></textarea>
       <div class="row"><button class="b p add">Add card</button><button class="b cancel" style="display:none">Cancel</button><span class="mute">Ctrl/Cmd + Enter to add</span></div>
     </div>
+    <div class="box"><input class="search" type="search" placeholder="Search added cards…" autocomplete="off"></div>
     <div class="box"><div class="mute count"></div><div class="list"></div></div>
   </section>
   <section class="panel" data-p="learn">
@@ -137,8 +139,10 @@ function makeDeck(key,store,title,L){
 
   /* Cards */
   function renderList(){
-    q('.count').textContent=cards.length+(cards.length===1?' card':' cards');
-    q('.list').innerHTML=cards.length?cards.map(c=>`<div class="item"><div><b>${esc(txt(c))}</b><span>${esc(c.def)}</span></div><div style="display:flex;gap:2px"><button class="x ed" title="Edit" data-id="${c.id}">✎</button><button class="x del" title="Delete" data-id="${c.id}">✕</button></div></div>`).join(''):'<span class="mute">No cards yet.</span>';
+    const term=q('.search').value.trim().toLowerCase();
+    const shown=term?cards.filter(c=>[c.word,c.word2,c.def,txt(c)].some(v=>(v||'').toLowerCase().includes(term))):cards;
+    q('.count').textContent=(term?shown.length+' of ':'')+cards.length+(cards.length===1?' card':' cards');
+    q('.list').innerHTML=shown.length?shown.map(c=>`<div class="item"><div><b>${esc(txt(c))}</b><span>${esc(c.def)}</span></div><div style="display:flex;gap:2px"><button class="x ed" title="Edit" data-id="${c.id}">✎</button><button class="x del" title="Delete" data-id="${c.id}">✕</button></div></div>`).join(''):`<span class="mute">${cards.length?'No matching cards.':'No cards yet.'}</span>`;
     qa('.del').forEach(b=>b.onclick=()=>{if(editId===b.dataset.id)endEdit();cards=cards.filter(c=>c.id!==b.dataset.id);save();renderList()});
     qa('.ed').forEach(b=>b.onclick=()=>startEdit(b.dataset.id));
   }
@@ -165,6 +169,7 @@ function makeDeck(key,store,title,L){
   const growAll=()=>{grow(q('.w'));grow(q('.w2'))};
   q('.w').addEventListener('input',()=>grow(q('.w')));
   q('.w2').addEventListener('input',()=>grow(q('.w2')));
+  q('.search').addEventListener('input',renderList);
   q('.add').onclick=addCard;
   q('.w').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();q(L.pair?'.w2':'.d').focus()}});
   q('.w2').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();q('.d').focus()}});
