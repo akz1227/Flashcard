@@ -920,6 +920,48 @@ kbd{
   padding:4px 10px;border-radius:6px;font-weight:700;font-size:.8rem;cursor:pointer;
 }
 
+/* Scroll to top button */
+.scroll-top{
+  position:fixed;
+  right:calc(20px + env(safe-area-inset-right,0px));
+  bottom:calc(20px + env(safe-area-inset-bottom,0px));
+  z-index:40;
+  width:42px;height:42px;padding:0;
+  border-radius:12px;
+  border:1.5px solid var(--line2);
+  background:var(--surf);
+  color:var(--text);
+  display:grid;place-items:center;
+  cursor:pointer;
+  box-shadow:0 3px 0 var(--btn-edge),var(--shadow-md);
+  opacity:0;
+  pointer-events:none;
+  transform:translateY(12px) scale(.94);
+  transition:opacity .18s ease,transform .18s cubic-bezier(.34,1.56,.64,1),background-color .15s ease,border-color .15s ease,box-shadow .14s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.scroll-top.show{
+  opacity:1;
+  pointer-events:auto;
+  transform:none;
+}
+.scroll-top.show:hover{
+  background:var(--surf2);
+  border-color:var(--acc);
+  transform:translateY(-2px);
+  box-shadow:0 5px 0 var(--btn-edge),var(--shadow-card);
+}
+.scroll-top.show:active{
+  transform:translateY(3px);
+  box-shadow:0 0 0 var(--btn-edge);
+}
+.scroll-top:focus-visible{
+  box-shadow:0 3px 0 var(--btn-edge),var(--ring);
+}
+@media (max-width:520px){
+  .scroll-top{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
@@ -1057,6 +1099,10 @@ kbd{
 </div>
 
 <div class="toast-wrap" id="toasts" aria-live="polite"></div>
+
+<button class="scroll-top" id="scrollTopBtn" type="button" aria-label="Scroll to top" title="Scroll to top" aria-hidden="true" tabindex="-1">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+</button>
 
 <template id="tpl">
   <div class="phead">
@@ -1994,6 +2040,30 @@ document.addEventListener('keydown',e=>{
   const d=decks.find(x=>x.key===activeKey);
   if(d)d.key_(e);
 });
+
+/* Scroll to top button */
+const scrollTopBtn=document.getElementById('scrollTopBtn');
+const updateScrollTopBtn=()=>{
+  const show=window.scrollY>160;
+  scrollTopBtn.classList.toggle('show',show);
+  scrollTopBtn.setAttribute('aria-hidden',show?'false':'true');
+  scrollTopBtn.tabIndex=show?0:-1;
+};
+window.addEventListener('scroll',updateScrollTopBtn,{passive:true});
+updateScrollTopBtn();
+scrollTopBtn.onclick=()=>{
+  const html=document.documentElement;
+  const prev=html.style.scrollBehavior;
+  html.style.scrollBehavior='auto';
+  try{
+    window.scrollTo({top:0,left:0,behavior:'instant'});
+  }catch(_){
+    window.scrollTo(0,0);
+  }
+  requestAnimationFrame(()=>{html.style.scrollBehavior=prev});
+  scrollTopBtn.blur();
+  updateScrollTopBtn();
+};
 
 setInterval(()=>decks.forEach(d=>d.tick()),1000);
 setActive(decks[0]);
